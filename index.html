@@ -1,0 +1,1239 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cohort Stacking Simulator · Apollo BR</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;600;700;800&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #060f08;
+    --surface: #0a1a0d;
+    --surface2: #0f2214;
+    --border: #163320;
+    --accent: #00e55a;
+    --accent2: #00ffb3;
+    --accent3: #ffd700;
+    --text: #e8ecf0;
+    --text2: #7a8694;
+    --text3: #4a5568;
+    --positive: #00e55a;
+    --negative: #ff4d6d;
+    --warning: #ffd166;
+    --card-glow: 0 0 40px rgba(0,229,90,0.08);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── GRID BACKGROUND ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,90,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,90,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 0 24px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* ── HEADER ── */
+  header {
+    padding: 28px 0 20px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 32px;
+  }
+
+  .header-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text2);
+  }
+
+  .logo-dot {
+    width: 8px; height: 8px;
+    background: var(--accent);
+    border-radius: 50%;
+    box-shadow: 0 0 8px var(--accent);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.6; transform: scale(0.8); }
+  }
+
+  .header-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text3);
+  }
+
+  /* ── LAYOUT ── */
+  .layout {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+
+  /* ── SIDEBAR / INPUTS ── */
+  .sidebar {
+    position: sticky;
+    top: 24px;
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .panel-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .panel-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text2);
+  }
+
+  .panel-body { padding: 20px; }
+
+  .form-group {
+    margin-bottom: 16px;
+  }
+
+  .form-group:last-of-type { margin-bottom: 0; }
+
+  label {
+    display: block;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text2);
+    margin-bottom: 7px;
+  }
+
+  label span {
+    color: var(--text3);
+    font-weight: 300;
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 9px;
+  }
+
+  input[type="number"] {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 14px;
+    font-weight: 400;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    -moz-appearance: textfield;
+  }
+
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+  input[type="number"]:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(0,229,160,0.08);
+  }
+
+  .input-prefix {
+    position: relative;
+  }
+
+  .input-prefix::before {
+    content: attr(data-prefix);
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--text3);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .input-prefix input { padding-left: 24px; }
+
+  .btn-simulate {
+    width: 100%;
+    margin-top: 20px;
+    padding: 14px 20px;
+    background: var(--accent);
+    color: #0a0c0f;
+    border: none;
+    border-radius: 8px;
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-simulate::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, transparent 0%, rgba(255,255,255,0.15) 100%);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .btn-simulate:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(0,229,160,0.3); }
+  .btn-simulate:hover::before { opacity: 1; }
+  .btn-simulate:active { transform: translateY(0); }
+
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 16px 0;
+  }
+
+  .preset-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  .preset-btns {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .preset-btn {
+    padding: 8px 6px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text2);
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+  }
+
+  .preset-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,229,160,0.05);
+  }
+
+  /* ── MAIN CONTENT ── */
+  .main { display: flex; flex-direction: column; gap: 24px; }
+
+  /* ── KPI CARDS ── */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+
+  @media (max-width: 700px) {
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s, transform 0.2s;
+  }
+
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--card-color, var(--accent));
+    opacity: 0.6;
+  }
+
+  .kpi-card:hover {
+    border-color: rgba(0,229,160,0.2);
+    transform: translateY(-2px);
+  }
+
+  .kpi-card.highlight {
+    border-color: rgba(0,229,160,0.3);
+    background: linear-gradient(135deg, var(--surface) 0%, rgba(0,229,160,0.04) 100%);
+    box-shadow: var(--card-glow);
+  }
+
+  .kpi-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    font-weight: 500;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text3);
+    margin-bottom: 10px;
+  }
+
+  .kpi-value {
+    font-family: 'Syne', sans-serif;
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--text);
+    margin-bottom: 6px;
+    transition: all 0.3s;
+  }
+
+  .kpi-card.highlight .kpi-value { color: var(--accent); }
+
+  .kpi-sub {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--text3);
+  }
+
+  .kpi-sub .pos { color: var(--positive); }
+  .kpi-sub .neg { color: var(--negative); }
+
+  /* ── CHART PANEL ── */
+  .chart-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .chart-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .chart-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .chart-legend {
+    display: flex;
+    gap: 16px;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--text2);
+  }
+
+  .legend-dot {
+    width: 8px; height: 2px;
+    border-radius: 1px;
+  }
+
+  .chart-body { padding: 20px; }
+
+  canvas { display: block; }
+
+  /* ── TABLE ── */
+  .table-wrap {
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+  }
+
+  thead tr {
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+  }
+
+  th {
+    padding: 10px 14px;
+    text-align: right;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text3);
+    font-size: 9px;
+    white-space: nowrap;
+  }
+
+  th:first-child { text-align: left; }
+
+  tbody tr {
+    border-bottom: 1px solid rgba(30,37,48,0.6);
+    transition: background 0.1s;
+  }
+
+  tbody tr:hover { background: rgba(0,229,160,0.03); }
+
+  td {
+    padding: 9px 14px;
+    text-align: right;
+    color: var(--text2);
+    white-space: nowrap;
+  }
+
+  td:first-child {
+    text-align: left;
+    color: var(--text3);
+    font-weight: 500;
+  }
+
+  td.positive { color: var(--positive); }
+  td.negative { color: var(--negative); }
+  td.accent { color: var(--accent2); }
+  td.neutral { color: var(--text); }
+
+  .day-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px; height: 20px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 10px;
+    color: var(--text2);
+  }
+
+  tfoot tr {
+    border-top: 2px solid var(--border);
+    background: rgba(0,229,160,0.03);
+  }
+
+  tfoot td {
+    color: var(--text);
+    font-weight: 500;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+
+  tfoot td:first-child { color: var(--accent); }
+
+  /* ── EMPTY STATE ── */
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 80px 20px;
+    text-align: center;
+    gap: 12px;
+  }
+
+  .empty-icon {
+    width: 48px; height: 48px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    margin-bottom: 4px;
+  }
+
+  .empty-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text2);
+  }
+
+  .empty-sub {
+    font-size: 12px;
+    color: var(--text3);
+    max-width: 240px;
+    line-height: 1.6;
+  }
+
+  /* ── FORMULA BOX ── */
+  .formula-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin-top: 16px;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--text3);
+    line-height: 2;
+  }
+
+  .formula-box .accent { color: var(--accent); }
+  .formula-box .val { color: var(--text2); }
+
+  /* ── TABS ── */
+  .tab-row {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    background: var(--bg);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    width: fit-content;
+  }
+
+  .tab-btn {
+    padding: 6px 14px;
+    border: none;
+    background: transparent;
+    border-radius: 6px;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text3);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .tab-btn.active {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  /* ── BADGE ── */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 20px;
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .badge-green { background: rgba(0,229,160,0.1); color: var(--accent); border: 1px solid rgba(0,229,160,0.2); }
+  .badge-red { background: rgba(255,77,109,0.1); color: var(--negative); border: 1px solid rgba(255,77,109,0.2); }
+  .badge-blue { background: rgba(0,184,255,0.1); color: var(--accent2); border: 1px solid rgba(0,184,255,0.2); }
+
+  /* ── STATS ROW ── */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+
+  .stat-item {
+    background: var(--surface);
+    padding: 14px 16px;
+    text-align: center;
+  }
+
+  .stat-val {
+    font-family: 'Syne', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+
+  .stat-lbl {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  /* ── LOADING ANIMATION ── */
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .animate-in {
+    animation: fadeInUp 0.4s ease-out forwards;
+  }
+
+  .stagger-1 { animation-delay: 0.05s; opacity: 0; }
+  .stagger-2 { animation-delay: 0.1s; opacity: 0; }
+  .stagger-3 { animation-delay: 0.15s; opacity: 0; }
+  .stagger-4 { animation-delay: 0.2s; opacity: 0; }
+  .stagger-5 { animation-delay: 0.25s; opacity: 0; }
+  .stagger-6 { animation-delay: 0.3s; opacity: 0; }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text3); }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div class="header-inner">
+      <div class="logo">
+        <div class="logo-dot"></div>
+        <span>Apollo - BR</span>
+        <span style="color:var(--border)">·</span>
+        <span>Cohort Simulator</span>
+      </div>
+      <div class="header-title">Cohort Stacking Engine · v2.0</div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- ══ SIDEBAR ══ -->
+    <aside class="sidebar">
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-label">⚙ Parâmetros</span>
+        </div>
+        <div class="panel-body">
+          <div class="form-group">
+            <label>Meta de Retenção <span>(backend)</span></label>
+            <div class="input-prefix" data-prefix="$">
+              <input type="number" id="metaRetencao" value="50000" step="10000" min="0">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>EPC Alvo <span>(earnings per click)</span></label>
+            <div class="input-prefix" data-prefix="$">
+              <input type="number" id="epc" value="0.04" step="0.01" min="0.01">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>CPA <span>(custo por lead)</span></label>
+            <div class="input-prefix" data-prefix="$">
+              <input type="number" id="cpa" value="0.20" step="0.01" min="0.01">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>ROAS Aquisição <span>(% do custo recuperado no front-end)</span></label>
+            <div class="input-prefix" data-prefix="%">
+              <input type="number" id="roasAq" value="50" step="1" min="0" max="300">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>OR Único 24h <span>(% de abertura · base calibrada = 40%)</span></label>
+            <div class="input-prefix" data-prefix="%">
+              <input type="number" id="orUnico" value="40" step="1" min="1" max="200" oninput="atualizarEscalaOR(this.value)">
+            </div>
+            <div id="orEscalaInfo" style="margin-top:6px;font-family:'DM Mono',monospace;font-size:10px;color:var(--text3);line-height:1.7">
+              escala cliques: <span id="orEscalaVal" style="color:var(--accent)">1.00×</span> &nbsp;·&nbsp;
+              clicks/lead: <span id="orClicksVal" style="color:var(--accent)">6.53</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Base Existente D01 <span>(clicks/dia da base atual)</span></label>
+            <input type="number" id="baseClicks" value="30000" step="1000" min="0">
+          </div>
+          <div class="form-group">
+            <label>Dias de Simulação</label>
+            <input type="number" id="dias" value="30" step="1" min="1" max="90">
+          </div>
+          <div class="form-group">
+            <label>ROAS Alvo do Caixa Final <span>(meta de resultado)</span></label>
+            <div class="input-prefix" data-prefix="×">
+              <input type="number" id="roasMeta" value="1.50" step="0.05" min="0.01">
+            </div>
+          </div>
+
+          <button class="btn-simulate" onclick="simular()">▶ Simular Escalonamento</button>
+
+          <div class="divider"></div>
+
+          <div class="preset-label">Cenários rápidos</div>
+          <div class="preset-btns">
+            <button class="preset-btn" onclick="aplicarPreset(50000)">R$50k</button>
+            <button class="preset-btn" onclick="aplicarPreset(100000)">R$100k</button>
+            <button class="preset-btn" onclick="aplicarPreset(200000)">R$200k</button>
+          </div>
+
+          <div class="formula-box" id="formulaBox" style="display:none;">
+            <div><span class="accent">cliques_totais</span> = meta / EPC</div>
+            <div><span class="accent">leads_dia</span> = cliques / fator_empilhamento</div>
+            <div><span class="accent">roas_aq</span> = leads × CPA × ROAS_Aq%</div>
+            <div><span class="accent">clicks/lead</span> = <span class="val">6.53 × (OR / 40%)</span></div>
+            <div><span class="accent">base_d01</span> = decai pela curva real</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ══ MAIN ══ -->
+    <main class="main" id="mainContent">
+      <!-- Empty state inicial -->
+      <div class="panel" id="emptyState">
+        <div class="empty-state">
+          <div class="empty-icon">◎</div>
+          <div class="empty-title">Aguardando simulação</div>
+          <div class="empty-sub">Configure os parâmetros ao lado e clique em Simular para ver o Cohort Stacking em ação.</div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════
+//  DISTRIBUIÇÃO DE FREQUÊNCIA DE CLIQUES — BR
+//  Fonte: dados reais operação Brasil
+// ════════════════════════════════════════════════
+const FREQ_DIST = [
+  [1829,1],[1557,2],[1119,3],[943,4],[860,5],[700,6],[516,7],[484,8],
+  [374,9],[337,10],[253,11],[241,12],[187,13],[194,14],[139,15],[126,16],
+  [109,17],[104,18],[101,19],[64,20],[62,21],[63,60]
+];
+const TOTAL_LEADS_FREQ  = FREQ_DIST.reduce((s,[n])=>s+n, 0);      // 10.362
+const TOTAL_CLICKS_FREQ = FREQ_DIST.reduce((s,[n,c])=>s+n*c, 0);  // 61.721
+const AVG_CLICKS_PER_LEAD = TOTAL_CLICKS_FREQ / TOTAL_LEADS_FREQ; // ~5.9565
+
+// ════════════════════════════════════════════════
+//  DADOS REAIS — 7 COORTES BR (mar 2026)
+// ════════════════════════════════════════════════
+const COHORTS_RAW = {
+  '19/03': { leads: 7962,  clicks: [823,468,254,199,200,192,167,161,137,125,100,120,97,89,86,71,50,77,72] },
+  '20/03': { leads: 4057,  clicks: [477,291,108,138,141,116,89,97,82,58,52,72,60,57,58,46,29,51] },
+  '21/03': { leads: 4558,  clicks: [609,337,273,213,178,155,112,91,87,73,70,71,59,65,52,47] },
+  '22/03': { leads: 3494,  clicks: [508,350,255,225,196,155,123,109,92,75,63,71,58,45,44,46] },
+  '23/03': { leads: 7520,  clicks: [1119,862,525,432,453,410,337,314,271,226,186,198,176,156,76] },
+  '24/03': { leads: 11429, clicks: [1686,1187,683,537,515,439,375,341,278,245,196,188,171,166,140] },
+  '25/03': { leads: 7844,  clicks: [1671,1005,633,488,456,395,323] },
+};
+
+// EPC não disponível para BR — usar EPC alvo como parâmetro
+const EPC_MEDIO_BR = 0.04; // R$ por clique
+
+// ── CURVA DE DECAY NORMALIZADA (D01=1.0) — média 7 coortes BR ──
+// Dias 1-19: dados reais; Dias 20-30: extrapolação com decay 0.95/dia sobre média dos últimos 5 dias reais
+const DECAY_NORM = [
+  1.0000, 0.6424, 0.3912, 0.3036, 0.2829, 0.2599, 0.2251, 0.2099, 0.1798,
+  0.1565, 0.1343, 0.1359, 0.1173, 0.1120, 0.1017, 0.0963, 0.0717, 0.1007,
+  0.0948, 0.0884, 0.0840, 0.0798, 0.0758, 0.0720, 0.0684, 0.0650, 0.0617,
+  0.0586, 0.0557, 0.0529
+];
+
+const SOMA_DECAY = DECAY_NORM.reduce((a,b)=>a+b, 0); // ~5.3783
+const CLICK_RATE_D01 = AVG_CLICKS_PER_LEAD / SOMA_DECAY;
+const AVG_CLICK_RATE = DECAY_NORM.map(d => d * CLICK_RATE_D01);
+
+function clicksPorLeadNoDia(d) {
+  if (d < 1) return 0;
+  const idx = d - 1;
+  if (idx < AVG_CLICK_RATE.length) return AVG_CLICK_RATE[idx];
+  return CLICK_RATE_D01 * 0.0529 * Math.pow(0.95, idx - AVG_CLICK_RATE.length);
+}
+
+// ════════════════════════════════════════════════
+//  HELPERS
+// ════════════════════════════════════════════════
+function fmt$(v) {
+  if (Math.abs(v) >= 1e6) return 'R$' + (v/1e6).toFixed(2) + 'M';
+  if (Math.abs(v) >= 1e3) return 'R$' + (v/1e3).toFixed(1) + 'k';
+  return 'R$' + Math.round(v).toLocaleString('pt-BR');
+}
+function fmtN(v, dec=0) {
+  if (Math.abs(v) >= 1e6) return (v/1e6).toFixed(2) + 'M';
+  if (Math.abs(v) >= 1e3) return (v/1e3).toFixed(1) + 'k';
+  return v.toFixed(dec);
+}
+function fmtFull(v) { return 'R$' + Math.round(v).toLocaleString('pt-BR'); }
+
+const CHART_OPTS = {
+  responsive: true, maintainAspectRatio: false,
+  interaction: { intersect: false, mode: 'index' },
+  plugins: {
+    legend: { display: false },
+    tooltip: {
+      backgroundColor: '#0a1a0d', borderColor: '#163320', borderWidth: 1,
+      titleFont: { family: 'DM Mono', size: 11 },
+      bodyFont:  { family: 'DM Mono', size: 11 },
+      titleColor: '#7a9494', bodyColor: '#e8ecf0', padding: 10,
+    }
+  },
+  scales: {
+    x: { grid: { color: 'rgba(22,51,32,0.8)', drawTicks: false }, border: { display: false },
+         ticks: { color: '#3a6048', font: { family: 'DM Mono', size: 9 }, maxTicksLimit: 15 } },
+    y: { grid: { color: 'rgba(22,51,32,0.8)', drawTicks: false }, border: { display: false },
+         ticks: { color: '#3a6048', font: { family: 'DM Mono', size: 9 } } }
+  }
+};
+
+// ════════════════════════════════════════════════
+//  SIMULAR
+// ════════════════════════════════════════════════
+let chartInst = null, churnInst = null, ltvInst = null;
+
+function simular() {
+  const metaRetencao = parseFloat(document.getElementById('metaRetencao').value);
+  const epc          = parseFloat(document.getElementById('epc').value);
+  const cpa          = parseFloat(document.getElementById('cpa').value);
+  const roasAq       = parseFloat(document.getElementById('roasAq').value) / 100;
+  const orUnico      = parseFloat(document.getElementById('orUnico').value) / 100;
+  const baseClicks   = parseFloat(document.getElementById('baseClicks').value) || 0;
+  const dias         = parseInt(document.getElementById('dias').value);
+  const roasMeta     = parseFloat(document.getElementById('roasMeta').value) || 1.5;
+  if (!metaRetencao || !epc || !cpa || !dias) return;
+
+  const OR_BASE  = 0.40;
+  const escalaOR = orUnico / OR_BASE;
+
+  const cliquesTotaisNecessarios = metaRetencao / epc;
+
+  let fator = 0;
+  for (let dia = 1; dia <= dias; dia++)
+    for (let k = 1; k <= dia; k++)
+      fator += clicksPorLeadNoDia(dia - k + 1) * escalaOR;
+
+  const leadsDiarios = cliquesTotaisNecessarios / fator;
+
+  const tabela = [];
+  let custoAcum = 0, recAqAcum = 0, recRetAcum = 0, fluxoAcum = 0;
+
+  for (let dia = 1; dia <= dias; dia++) {
+    const custoDia = leadsDiarios * cpa;
+    const recAqDia = custoDia * roasAq;
+
+    let cliquesNovos = 0;
+    for (let k = 1; k <= dia; k++)
+      cliquesNovos += leadsDiarios * clicksPorLeadNoDia(dia - k + 1) * escalaOR;
+
+    const idx = dia - 1;
+    const decay = idx < DECAY_NORM.length ? DECAY_NORM[idx]
+                : DECAY_NORM[DECAY_NORM.length-1] * Math.pow(0.95, idx - DECAY_NORM.length);
+    const cliquesBase = baseClicks * decay * escalaOR;
+
+    const cliquesHoje = cliquesNovos + cliquesBase;
+    const recRetDia   = cliquesHoje * epc;
+    const fluxoDia    = recAqDia + recRetDia - custoDia;
+
+    custoAcum  += custoDia;
+    recAqAcum  += recAqDia;
+    recRetAcum += recRetDia;
+    fluxoAcum  += fluxoDia;
+
+    tabela.push({ dia, custoDia, recAqDia, cliquesNovos, cliquesBase,
+                  cliquesHoje, recRetDia, fluxoDia, fluxoAcum });
+  }
+
+  render({
+    leadsDiarios, orcDiario: leadsDiarios * cpa,
+    custoAcum, recAqAcum, recRetAcum, fluxoAcum,
+    totalLeads: leadsDiarios * dias, cliquesTotaisNecessarios,
+    dias, epc, cpa, roasAq, orUnico, baseClicks, tabela, metaRetencao, roasMeta
+  });
+}
+
+// ════════════════════════════════════════════════
+//  RENDER
+// ════════════════════════════════════════════════
+function render(d) {
+  const roas = (d.recAqAcum + d.recRetAcum) / d.custoAcum;
+  const pos  = roas >= d.roasMeta;
+  const roasDiff = ((roas - d.roasMeta) / d.roasMeta * 100).toFixed(0);
+
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('formulaBox').style.display = 'block';
+  const main = document.getElementById('mainContent');
+  main.querySelectorAll('.result-block').forEach(el => el.remove());
+
+  // ── KPI CARDS ──
+  main.insertAdjacentHTML('beforeend', `
+  <div class="result-block animate-in stagger-1">
+    <div class="kpi-grid">
+      <div class="kpi-card highlight" style="--card-color:var(--accent)">
+        <div class="kpi-label">Leads / Dia</div>
+        <div class="kpi-value">${fmtN(d.leadsDiarios,0)}</div>
+        <div class="kpi-sub">Total ${fmtN(d.totalLeads,0)} em ${d.dias}d</div>
+      </div>
+      <div class="kpi-card" style="--card-color:var(--accent2)">
+        <div class="kpi-label">Orçamento Diário</div>
+        <div class="kpi-value">${fmt$(d.orcDiario)}</div>
+        <div class="kpi-sub">CPA R$${d.cpa.toFixed(2)}</div>
+      </div>
+      <div class="kpi-card" style="--card-color:var(--accent3)">
+        <div class="kpi-label">Custo Total</div>
+        <div class="kpi-value">${fmt$(d.custoAcum)}</div>
+        <div class="kpi-sub">${fmtFull(d.custoAcum)}</div>
+      </div>
+      <div class="kpi-card" style="--card-color:#a78bfa">
+        <div class="kpi-label">ROAS Aquisição Total</div>
+        <div class="kpi-value">${fmt$(d.recAqAcum)}</div>
+        <div class="kpi-sub">ROAS Aq: ${(d.roasAq*100).toFixed(0)}% · OR: ${(d.orUnico*100).toFixed(0)}%</div>
+      </div>
+      <div class="kpi-card" style="--card-color:var(--accent)">
+        <div class="kpi-label">Receita Retenção</div>
+        <div class="kpi-value">${fmt$(d.recRetAcum)}</div>
+        <div class="kpi-sub">Meta: ${fmtFull(d.metaRetencao)}</div>
+      </div>
+      <div class="kpi-card ${pos ? 'highlight' : ''}" style="--card-color:${pos ? 'var(--positive)' : 'var(--negative)'}">
+        <div class="kpi-label">Fluxo de Caixa Final</div>
+        <div class="kpi-value" style="color:${pos ? 'var(--positive)' : 'var(--negative)'}">${fmt$(d.fluxoAcum)}</div>
+        <div class="kpi-sub" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          <span>ROAS: <strong style="color:${pos ? 'var(--positive)' : 'var(--negative)'}">${roas.toFixed(2)}×</strong></span>
+          <span style="color:var(--text3)">/ meta ${d.roasMeta.toFixed(2)}×</span>
+          <span style="color:${pos ? 'var(--positive)' : 'var(--negative)'}; font-size:10px">${pos ? '✓ +' + roasDiff + '%' : '✗ ' + roasDiff + '%'}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="result-block animate-in stagger-2">
+    <div class="stats-row">
+      <div class="stat-item">
+        <div class="stat-val" style="color:var(--accent2)">${fmtN(d.cliquesTotaisNecessarios,0)}</div>
+        <div class="stat-lbl">Cliques Necessários</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-val" style="color:var(--accent)">${fmtN(d.totalLeads,0)}</div>
+        <div class="stat-lbl">Total de Leads</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-val" style="color:${pos ? 'var(--positive)' : 'var(--negative)'}">${roas.toFixed(2)}×</div>
+        <div class="stat-lbl">ROAS Monetário</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-val" style="color:var(--warning)">R$${d.epc.toFixed(3)}</div>
+        <div class="stat-lbl">EPC Alvo</div>
+      </div>
+    </div>
+  </div>`);
+
+  // ── GRÁFICO FLUXO ──
+  main.insertAdjacentHTML('beforeend', `
+  <div class="result-block animate-in stagger-3">
+    <div class="chart-panel">
+      <div class="chart-header">
+        <div class="chart-title">Fluxo de Caixa Acumulado — Cohort Stacking BR</div>
+        <div class="chart-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div>Fluxo Acum.</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--accent2)"></div>Retenção/dia</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--accent3)"></div>Custo Acum.</div>
+        </div>
+      </div>
+      <div class="chart-body"><canvas id="myChart" height="260"></canvas></div>
+    </div>
+  </div>`);
+
+  // ── GRÁFICO CHURN ──
+  main.insertAdjacentHTML('beforeend', `
+  <div class="result-block animate-in stagger-4">
+    <div class="chart-panel">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Churn de Engajamento — 1 Lote · D01→D19 (real) + D20→D30 (proj.)</div>
+          <div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--text3);margin-top:4px">% de leads únicos ainda ativos por dia · média das 7 coortes BR vs. individuais</div>
+        </div>
+        <div class="chart-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:var(--accent);height:3px;width:16px;border-radius:2px"></div><strong style="color:var(--accent)">Média</strong></div>
+          <div class="legend-item"><div class="legend-dot" style="background:rgba(0,255,179,0.6)"></div>19/03</div>
+          <div class="legend-item"><div class="legend-dot" style="background:rgba(255,215,0,0.6)"></div>23/03</div>
+          <div class="legend-item"><div class="legend-dot" style="background:rgba(167,139,250,0.6)"></div>24/03</div>
+          <div class="legend-item"><div class="legend-dot" style="background:rgba(255,107,53,0.6)"></div>25/03</div>
+        </div>
+      </div>
+      <div class="chart-body"><canvas id="churnChart" height="280"></canvas></div>
+    </div>
+  </div>`);
+
+  // ── GRÁFICO LTV ──
+  main.insertAdjacentHTML('beforeend', `
+  <div class="result-block animate-in stagger-5">
+    <div class="chart-panel">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">LTV Acumulado por Lead — D01→D30</div>
+          <div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--text3);margin-top:4px">Receita acumulada por lead · EPC R$${EPC_MEDIO_BR.toFixed(4)} · clicks/lead médio: ${AVG_CLICKS_PER_LEAD.toFixed(2)}</div>
+        </div>
+        <div class="chart-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:var(--accent);height:3px;width:16px;border-radius:2px"></div><strong style="color:var(--accent)">Média</strong></div>
+          <div class="legend-item"><div class="legend-dot" style="background:rgba(0,255,179,0.6)"></div>19/03</div>
+          <div class="legend-item"><div class="legend-dot" style="background:rgba(255,215,0,0.6)"></div>23/03</div>
+          <div class="legend-item"><div class="legend-dot" style="background:rgba(167,139,250,0.6)"></div>24/03</div>
+          <div class="legend-item"><div class="legend-dot" style="background:rgba(255,107,53,0.6)"></div>25/03</div>
+        </div>
+      </div>
+      <div class="chart-body"><canvas id="ltvChart" height="280"></canvas></div>
+    </div>
+  </div>`);
+
+  // ── TABELA ──
+  const hasBase = d.baseClicks > 0;
+  const linhas = d.tabela.map(row => {
+    const fa = row.fluxoAcum;
+    return `<tr>
+      <td><span class="day-badge">D${String(row.dia).padStart(2,'0')}</span></td>
+      <td class="negative">−${fmtFull(row.custoDia)}</td>
+      <td style="color:#a78bfa">+${fmtFull(row.recAqDia)}</td>
+      <td class="accent">${Math.round(row.cliquesNovos).toLocaleString('pt-BR')}${hasBase ? ` <span style="color:var(--text3);font-size:9px">(+${Math.round(row.cliquesBase).toLocaleString('pt-BR')} base)</span>` : ''}</td>
+      <td class="positive">+${fmtFull(row.recRetDia)}</td>
+      <td class="${row.fluxoDia>=0?'positive':'negative'}">${row.fluxoDia>=0?'+':''}${fmtFull(row.fluxoDia)}</td>
+      <td style="font-weight:500;color:${fa>=0?'var(--positive)':'var(--negative)'}">${fa>=0?'+':''}${fmtFull(fa)}</td>
+    </tr>`;
+  }).join('');
+
+  main.insertAdjacentHTML('beforeend', `
+  <div class="result-block animate-in stagger-6">
+    <div class="chart-panel">
+      <div class="chart-header">
+        <div class="chart-title">Motor de Empilhamento — Dia a Dia</div>
+        <span class="badge badge-green">● ${d.dias} dias</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>Dia</th><th>Custo do Dia</th><th>ROAS Aquisição</th>
+            <th>Cliques Gerados</th><th>Retenção Hoje</th>
+            <th>Fluxo Diário</th><th>Fluxo Acumulado</th>
+          </tr></thead>
+          <tbody>${linhas}</tbody>
+          <tfoot><tr>
+            <td>TOTAL</td>
+            <td>−${fmtFull(d.custoAcum)}</td>
+            <td>+${fmtFull(d.recAqAcum)}</td>
+            <td>${Math.round(d.cliquesTotaisNecessarios).toLocaleString('pt-BR')}</td>
+            <td>+${fmtFull(d.recRetAcum)}</td>
+            <td>${d.fluxoAcum>=0?'+':''}${fmtFull(d.fluxoAcum)}</td>
+            <td style="color:${pos?'var(--positive)':'var(--negative)'}">${d.fluxoAcum>=0?'+':''}${fmtFull(d.fluxoAcum)}</td>
+          </tr></tfoot>
+        </table>
+      </div>
+    </div>
+  </div>`);
+
+  // ════════ CHART 1: FLUXO ════════
+  if (chartInst) chartInst.destroy();
+  const lbs = d.tabela.map(r => `D${String(r.dia).padStart(2,'0')}`);
+  const c1 = document.getElementById('myChart').getContext('2d');
+  const g1 = c1.createLinearGradient(0,0,0,260);
+  g1.addColorStop(0,'rgba(0,229,90,0.25)'); g1.addColorStop(1,'rgba(0,229,90,0)');
+  chartInst = new Chart(c1, { type:'line', data:{ labels:lbs, datasets:[
+    { label:'Fluxo Acumulado', data:d.tabela.map(r=>r.fluxoAcum),
+      borderColor:'#00e55a', backgroundColor:g1, borderWidth:2.5, pointRadius:3,
+      pointHoverRadius:5, pointBackgroundColor:'#00e55a', tension:0.3, fill:true },
+    { label:'Retenção Diária', data:d.tabela.map(r=>r.recRetDia),
+      borderColor:'#00ffb3', borderWidth:1.5, pointRadius:2, borderDash:[4,3], tension:0.3, fill:false },
+    { label:'Custo Acumulado', data:d.tabela.map((_,i)=>(i+1)*d.orcDiario),
+      borderColor:'#ffd700', borderWidth:1.5, pointRadius:2, borderDash:[2,4], tension:0.3, fill:false }
+  ]}, options:{ ...CHART_OPTS,
+    plugins:{...CHART_OPTS.plugins, tooltip:{...CHART_OPTS.plugins.tooltip,
+      callbacks:{label:c=>` ${c.dataset.label}: R$${Math.round(c.parsed.y).toLocaleString('pt-BR')}`}}},
+    scales:{...CHART_OPTS.scales, y:{...CHART_OPTS.scales.y,
+      ticks:{...CHART_OPTS.scales.y.ticks, callback:v=>'R$'+(Math.abs(v)>=1000?(v/1000).toFixed(0)+'k':v)}}}
+  }});
+
+  // ════════ CHART 2: CHURN ════════
+  if (churnInst) churnInst.destroy();
+  const dls30 = Array.from({length:30},(_,i)=>`D${String(i+1).padStart(2,'0')}`);
+
+  // Pad coortes para 30 dias com decay
+  function padTo30(cohortKey) {
+    const c = COHORTS_RAW[cohortKey];
+    const d01 = c.clicks[0];
+    const result = [];
+    for (let i = 0; i < 30; i++) {
+      if (i < c.clicks.length) {
+        result.push(parseFloat((c.clicks[i]/d01*100).toFixed(1)));
+      } else {
+        // Extrapolar com decay 0.95
+        const last = result[result.length-1];
+        result.push(parseFloat((last * 0.95).toFixed(1)));
+      }
+    }
+    return result;
+  }
+
+  const avgEng = dls30.map((_,i) => {
+    const v = Object.keys(COHORTS_RAW).map(k => {
+      const c = COHORTS_RAW[k];
+      if (i < c.clicks.length) return c.clicks[i]/c.clicks[0]*100;
+      return DECAY_NORM[i] / DECAY_NORM[0] * 100;
+    });
+    return parseFloat((v.reduce((a,b)=>a+b,0)/v.length).toFixed(1));
+  });
+
+  const c2 = document.getElementById('churnChart').getContext('2d');
+  const g2 = c2.createLinearGradient(0,0,0,280);
+  g2.addColorStop(0,'rgba(0,229,90,0.2)'); g2.addColorStop(1,'rgba(0,229,90,0)');
+  churnInst = new Chart(c2,{ type:'line', data:{ labels:dls30, datasets:[
+    { label:'19/03', data:padTo30('19/03'), borderColor:'rgba(0,255,179,0.35)', borderWidth:1, pointRadius:0, tension:0.3, fill:false, order:7 },
+    { label:'20/03', data:padTo30('20/03'), borderColor:'rgba(100,200,150,0.35)', borderWidth:1, pointRadius:0, tension:0.3, fill:false, order:6 },
+    { label:'21/03', data:padTo30('21/03'), borderColor:'rgba(50,180,120,0.35)', borderWidth:1, pointRadius:0, tension:0.3, fill:false, order:5 },
+    { label:'22/03', data:padTo30('22/03'), borderColor:'rgba(150,220,100,0.35)', borderWidth:1, pointRadius:0, tension:0.3, fill:false, order:4 },
+    { label:'23/03', data:padTo30('23/03'), borderColor:'rgba(255,215,0,0.35)', borderWidth:1, pointRadius:0, tension:0.3, fill:false, order:3 },
+    { label:'24/03', data:padTo30('24/03'), borderColor:'rgba(167,139,250,0.35)', borderWidth:1, pointRadius:0, tension:0.3, fill:false, order:2 },
+    { label:'25/03', data:padTo30('25/03'), borderColor:'rgba(255,107,53,0.35)', borderWidth:1, pointRadius:0, tension:0.3, fill:false, order:1 },
+    { label:'Média', data:avgEng, borderColor:'#00e55a', backgroundColor:g2,
+      borderWidth:3.5, pointRadius:4, pointHoverRadius:6, pointBackgroundColor:'#00e55a',
+      pointBorderColor:'#060f08', pointBorderWidth:1.5, tension:0.35, fill:true, order:0 },
+  ]}, options:{ ...CHART_OPTS,
+    plugins:{...CHART_OPTS.plugins, tooltip:{...CHART_OPTS.plugins.tooltip,
+      callbacks:{label:c=>` ${c.dataset.label}: ${c.parsed.y.toFixed(1)}%`}}},
+    scales:{...CHART_OPTS.scales, y:{...CHART_OPTS.scales.y, min:0,
+      ticks:{...CHART_OPTS.scales.y.ticks, callback:v=>v+'%'}}}
+  }});
+
+  // ════════ CHART 3: LTV ════════
+  if (ltvInst) ltvInst.destroy();
+
+  function ltvAcum30(cohortKey) {
+    const c = COHORTS_RAW[cohortKey];
+    let s = 0;
+    return dls30.map((_,i) => {
+      const clicks_i = i < c.clicks.length ? c.clicks[i]
+                     : c.clicks[c.clicks.length-1] * Math.pow(0.95, i - c.clicks.length + 1);
+      s += (clicks_i / c.leads) * EPC_MEDIO_BR;
+      return parseFloat(s.toFixed(5));
+    });
+  }
+
+  const avgLTV = dls30.map((_,i) => {
+    const v = Object.keys(COHORTS_RAW).map(k => {
+      const c = COHORTS_RAW[k];
+      let s = 0;
+      for (let j = 0; j <= i; j++) {
+        const cl = j < c.clicks.length ? c.clicks[j]
+                 : c.clicks[c.clicks.length-1] * Math.pow(0.95, j - c.clicks.length + 1);
+        s += (cl / c.leads) * EPC_MEDIO_BR;
+      }
+      return s;
+    });
+    return parseFloat((v.reduce((a,b)=>a+b,0)/v.length).toFixed(5));
+  });
+
+  const c3 = document.getElementById('ltvChart').getContext('2d');
+  const g3 = c3.createLinearGradient(0,0,0,280);
+  g3.addColorStop(0,'rgba(0,229,90,0.2)'); g3.addColorStop(1,'rgba(0,229,90,0)');
+  ltvInst = new Chart(c3,{ type:'line', data:{ labels:dls30, datasets:[
+    { label:'19/03', data:ltvAcum30('19/03'), borderColor:'rgba(0,255,179,0.35)', borderWidth:1, pointRadius:0, tension:0.3, fill:false, order:7 },
+    { label:'20/03', data:ltvAcum30('20/03'), borderColor:'rgba(100,200,150,0.35)', borderWidth:1, pointRadius:0, tension:0.3, fill:false, order:6 },
+    { label:'21/03', data:ltvAcum30('21/03'), borderColor:'rgba(50,180,120,0.35)', borderWidth:1, pointRadius:0, tension:0.3, fill:false, order:5 },
+    { label:'22/03', data:ltvAcum30('22/03'), borderColor:'rgba(150,220,100,0.35)', borderWidth:1, pointRadius:0, tension:0.3, fill:false, order:4 },
+    { label:'23/03', data:ltvAcum30('23/03'), borderColor:'rgba(255,215,0,0.35)', borderWidth:1, pointRadius:0, tension:0.3, fill:false, order:3 },
+    { label:'24/03', data:ltvAcum30('24/03'), borderColor:'rgba(167,139,250,0.35)', borderWidth:1, pointRadius:0, tension:0.3, fill:false, order:2 },
+    { label:'25/03', data:ltvAcum30('25/03'), borderColor:'rgba(255,107,53,0.35)', borderWidth:1, pointRadius:0, tension:0.3, fill:false, order:1 },
+    { label:'Média LTV', data:avgLTV, borderColor:'#00e55a', backgroundColor:g3,
+      borderWidth:3.5, pointRadius:4, pointHoverRadius:6, pointBackgroundColor:'#00e55a',
+      pointBorderColor:'#060f08', pointBorderWidth:1.5, tension:0.35, fill:true, order:0 },
+  ]}, options:{ ...CHART_OPTS,
+    plugins:{...CHART_OPTS.plugins, tooltip:{...CHART_OPTS.plugins.tooltip,
+      callbacks:{label:c=>` ${c.dataset.label}: R$${c.parsed.y.toFixed(4)}`}}},
+    scales:{...CHART_OPTS.scales, y:{...CHART_OPTS.scales.y,
+      ticks:{...CHART_OPTS.scales.y.ticks, callback:v=>'R$'+v.toFixed(3)}}}
+  }});
+}
+
+// ════════════════════════════════════════════════
+//  HELPERS DE INTERAÇÃO
+// ════════════════════════════════════════════════
+function atualizarEscalaOR(val) {
+  const or = parseFloat(val) || 40;
+  const escala = or / 40;
+  const clicksLead = (AVG_CLICKS_PER_LEAD * escala).toFixed(2);
+  const escEl = document.getElementById('orEscalaVal');
+  const clEl  = document.getElementById('orClicksVal');
+  if (escEl) escEl.textContent = escala.toFixed(2) + '×';
+  if (clEl)  clEl.textContent  = clicksLead;
+}
+
+function aplicarPreset(meta) {
+  document.getElementById('metaRetencao').value = meta;
+  document.getElementById('epc').value          = 0.04;
+  document.getElementById('cpa').value          = 0.20;
+  document.getElementById('roasAq').value       = 50;
+  document.getElementById('orUnico').value      = 40;
+  document.getElementById('baseClicks').value   = 30000;
+  document.getElementById('dias').value         = 30;
+  document.getElementById('roasMeta').value     = 1.50;
+  atualizarEscalaOR(40);
+  simular();
+}
+
+window.addEventListener('load', () => { atualizarEscalaOR(40); simular(); });
+</script>
+</body>
+</html>
